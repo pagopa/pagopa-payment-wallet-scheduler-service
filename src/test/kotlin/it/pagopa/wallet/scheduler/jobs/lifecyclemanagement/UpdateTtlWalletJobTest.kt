@@ -1,16 +1,17 @@
 package it.pagopa.wallet.scheduler.jobs.lifecyclemanagement
 
+import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import it.pagopa.wallet.scheduler.common.tracing.TracingUtils
 import it.pagopa.wallet.scheduler.config.properties.LifecycleManagementQueryConfig
 import it.pagopa.wallet.scheduler.config.properties.QuerySettings
 import it.pagopa.wallet.scheduler.jobs.config.LifecycleManagementJobConfiguration
 import it.pagopa.wallet.scheduler.services.LifecycleManagementService
-import it.pagopa.wallet.scheduler.utils.LifeCycleTracerUtils
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
@@ -70,16 +71,12 @@ class UpdateTtlWalletJobTest {
             .addSpan(eq("payWalletLifeCycleSession"), attributesCaptor.capture())
 
         val attrs = attributesCaptor.firstValue
-        val keys =
-            LifeCycleTracerUtils.WalletLifecycleSessionStats(
-                totalItem = 0,
-                elapsedTime = 0,
-                lastProcessedTimestamp = ""
-            )
-        assertEquals(1L, attrs.get(keys.WALLET_LIFECYCLE_SESSION_TOTAL_ITEM_KEY))
+        assertEquals(3, attrs.size())
+        assertEquals(1L, attrs.get(AttributeKey.longKey("payWallet.lifeCycle.session.totalItems")))
+        assertNotNull(attrs.get(AttributeKey.longKey("payWallet.lifeCycle.session.elapsedTime")))
         assertEquals(
             lastProcessedTimestamp,
-            attrs.get(keys.WALLET_LIFECYCLE_SESSION_LAST_PROCESSED_TIMESTAMP_KEY)
+            attrs.get(AttributeKey.stringKey("payWallet.lifeCycle.session.lastProcessedTimestamp"))
         )
     }
 

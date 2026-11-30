@@ -85,15 +85,9 @@ class LifecycleManagementService(
                     .bulkUpdateTtl(idsToDelete, ttl)
                     .doOnNext {
                         walletsToDelete.forEach { wallet ->
-                            val stat =
-                                LifeCycleTracerUtils.WalletLifecycleItemStats(
-                                    wallet.status,
-                                    ttl.toLong(),
-                                    wallet.id
-                                )
                             tracingUtils.addSpan(
-                                stat.WALLET_LIFECYCLE_ITEM_SPAN_NAME,
-                                stat.getSpanAttributes(stat.status, stat.ttlApplied, stat.walletId)
+                                LifeCycleTracerUtils.WALLET_LIFECYCLE_ITEM_SPAN_NAME,
+                                LifeCycleTracerUtils.itemAttributes(wallet.status, wallet.id)
                             )
                         }
                     }

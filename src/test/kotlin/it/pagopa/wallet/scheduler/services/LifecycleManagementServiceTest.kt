@@ -379,8 +379,6 @@ class LifecycleManagementServiceTest {
         Attributes.of(
             AttributeKey.stringKey("payWallet.lifeCycle.item.walletStatus"),
             wallet.status,
-            AttributeKey.longKey("payWallet.lifeCycle.item.ttlApplied"),
-            queryConfig.ttlSeconds.toLong(),
             AttributeKey.stringKey("payWallet.lifeCycle.item.walletId"),
             wallet.id
         )

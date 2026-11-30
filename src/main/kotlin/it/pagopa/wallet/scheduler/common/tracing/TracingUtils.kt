@@ -19,9 +19,7 @@ class TracingUtils(private val openTelemetry: OpenTelemetry, private val tracer:
     }
 
     fun addSpan(spanName: String, attributes: Attributes) {
-        val span: Span = tracer.spanBuilder(spanName).startSpan()
-        span.setAllAttributes(attributes)
-        span.end()
+        tracer.spanBuilder(spanName).setAllAttributes(attributes).startSpan().end()
     }
 
     fun <T> traceMonoQueue(spanName: String, traced: TracedMono<T>) =

@@ -1,7 +1,10 @@
 package it.pagopa.wallet.scheduler.util
 
 import io.opentelemetry.api.GlobalOpenTelemetry
+import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
+import io.opentelemetry.api.trace.Span
+import io.opentelemetry.api.trace.SpanBuilder
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator
 import io.opentelemetry.context.propagation.ContextPropagators
 import io.opentelemetry.context.propagation.TextMapPropagator
@@ -61,8 +64,21 @@ class TracingUtilsTest {
 
     @Test
     fun shouldAddNewSpan() {
-        tracingUtils.addSpan("testSpan", Attributes.empty())
-        verify(tracer, times(1)).spanBuilder(eq("testSpan"))
+        val attributes = Attributes.of(AttributeKey.stringKey("test.attribute"), "value")
+        val builder = mock<SpanBuilder>()
+        val span = mock<Span>()
+        doReturn(builder).whenever(tracer).spanBuilder("testSpan")
+        whenever(builder.setAllAttributes(attributes)).thenReturn(builder)
+        whenever(builder.startSpan()).thenReturn(span)
+
+        tracingUtils.addSpan("testSpan", attributes)
+
+        inOrder(tracer, builder, span) {
+            verify(tracer).spanBuilder("testSpan")
+            verify(builder).setAllAttributes(attributes)
+            verify(builder).startSpan()
+            verify(span).end()
+        }
     }
 
     companion object {
