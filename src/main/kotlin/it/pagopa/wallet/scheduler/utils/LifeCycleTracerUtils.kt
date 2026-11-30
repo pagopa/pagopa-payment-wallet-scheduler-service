@@ -4,8 +4,9 @@ import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 
 object LifeCycleTracerUtils {
-    const val WALLET_LIFECYCLE_SESSION_SPAN_NAME = "payWalletLifeCycleSession"
-    const val WALLET_LIFECYCLE_ITEM_SPAN_NAME = "payWalletLifeCycleItem"
+    const val SESSION_SPAN_NAME = "payWalletLifeCycleSession"
+    const val ITEM_SPAN_NAME = "payWalletLifeCycleItem"
+    const val DEADLETTER_WRITE_SPAN_NAME = "payWalletLifeCycleDeadLetterWrite"
 
     private val SESSION_ELAPSED_TIME_MS_KEY =
         AttributeKey.longKey("payWallet.lifeCycle.session.elapsedTime")
@@ -15,6 +16,8 @@ object LifeCycleTracerUtils {
         AttributeKey.stringKey("payWallet.lifeCycle.session.lastProcessedTimestamp")
     private val ITEM_STATUS_KEY = AttributeKey.stringKey("payWallet.lifeCycle.item.walletStatus")
     private val ITEM_ID_KEY = AttributeKey.stringKey("payWallet.lifeCycle.item.walletId")
+    private val DEADLETTER_WALLET_ID_KEY =
+        AttributeKey.stringKey("payWallet.lifeCycle.deadLetter.walletId")
 
     fun sessionAttributes(
         totalItems: Long,
@@ -32,4 +35,7 @@ object LifeCycleTracerUtils {
 
     fun itemAttributes(status: String, walletId: String): Attributes =
         Attributes.of(ITEM_STATUS_KEY, status, ITEM_ID_KEY, walletId)
+
+    fun deadLetterWriteAttributes(walletId: String): Attributes =
+        Attributes.of(DEADLETTER_WALLET_ID_KEY, walletId)
 }

@@ -244,6 +244,7 @@ class LifecycleManagementServiceTest {
                 save.assertSubscribers()
                 update.assertWasNotSubscribed()
                 verify(walletRepository, never()).updateDeactivationRetryCount(any(), any(), any())
+                verifyNoInteractions(tracingUtils)
                 save.complete()
             }
             .expectNext(SetWalletsTtlResult(0, wallet.updateDate.toString()))
@@ -255,7 +256,7 @@ class LifecycleManagementServiceTest {
         val timestamp = Instant.parse(document.firstValue.timestamp)
         assertTrue(timestamp in before..Instant.now())
         verify(walletBulkRepository).bulkUpdateTtl(emptyList(), queryConfig.ttlSeconds)
-        verifyNoInteractions(tracingUtils)
+        verifyDlqWriteSpan(wallet.id)
     }
 
     @Test
@@ -272,7 +273,7 @@ class LifecycleManagementServiceTest {
 
         verify(walletBulkRepository).bulkUpdateTtl(emptyList(), queryConfig.ttlSeconds)
         verify(dlqRepository).save(any<ContractDeactivationDlqDocument>())
-        verifyNoInteractions(tracingUtils)
+        verifyDlqWriteSpan(wallet.id)
     }
 
     @Test
@@ -288,7 +289,8 @@ class LifecycleManagementServiceTest {
             .verify()
 
         verify(dlqRepository).save(any<ContractDeactivationDlqDocument>())
-        verifyNoInteractions(walletBulkRepository, tracingUtils)
+        verifyNoInteractions(walletBulkRepository)
+        verifyDlqWriteSpan(wallet.id)
     }
 
     @Test
@@ -373,6 +375,18 @@ class LifecycleManagementServiceTest {
                 )
             )
             .thenReturn(result)
+    }
+
+    private fun verifyDlqWriteSpan(walletId: String) {
+        verify(tracingUtils)
+            .addSpan(
+                "payWalletLifeCycleDeadLetterWrite",
+                Attributes.of(
+                    AttributeKey.stringKey("payWallet.lifeCycle.deadLetter.walletId"),
+                    walletId
+                )
+            )
+        verifyNoMoreInteractions(tracingUtils)
     }
 
     private fun expectedAttributes(wallet: Wallet): Attributes =
