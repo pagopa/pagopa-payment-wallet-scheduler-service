@@ -379,7 +379,7 @@ class LifecycleManagementServiceTest {
 
     private fun verifyDlqWriteSpan(walletId: String) {
         verify(tracingUtils)
-            .addSpan(
+            .addErrorSpan(
                 "payWalletLifeCycleDeadLetterWrite",
                 Attributes.of(
                     AttributeKey.stringKey("payWallet.lifeCycle.deadLetter.walletId"),

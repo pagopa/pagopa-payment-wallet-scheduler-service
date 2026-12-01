@@ -135,7 +135,7 @@ class LifecycleManagementService(
         walletContractDeactivationDlqRepository
             .save(ContractDeactivationDlqDocument(walletId, OffsetDateTime.now().toString()))
             .doOnNext {
-                tracingUtils.addSpan(
+                tracingUtils.addErrorSpan(
                     LifeCycleTracerUtils.DEADLETTER_WRITE_SPAN_NAME,
                     LifeCycleTracerUtils.deadLetterWriteAttributes(walletId)
                 )

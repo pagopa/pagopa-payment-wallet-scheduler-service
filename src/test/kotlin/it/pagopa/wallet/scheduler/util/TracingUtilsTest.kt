@@ -5,6 +5,7 @@ import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.SpanBuilder
+import io.opentelemetry.api.trace.StatusCode
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator
 import io.opentelemetry.context.propagation.ContextPropagators
 import io.opentelemetry.context.propagation.TextMapPropagator
@@ -15,6 +16,8 @@ import it.pagopa.wallet.scheduler.common.tracing.TracingUtils.Companion.TRACEPAR
 import java.util.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mockito
 import org.mockito.kotlin.*
 import reactor.core.publisher.Mono
@@ -62,8 +65,9 @@ class TracingUtilsTest {
             .verify()
     }
 
-    @Test
-    fun shouldAddNewSpan() {
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `should end a span after setting its error status if requested`(error: Boolean) {
         val attributes = Attributes.of(AttributeKey.stringKey("test.attribute"), "value")
         val builder = mock<SpanBuilder>()
         val span = mock<Span>()
@@ -71,14 +75,21 @@ class TracingUtilsTest {
         whenever(builder.setAllAttributes(attributes)).thenReturn(builder)
         whenever(builder.startSpan()).thenReturn(span)
 
-        tracingUtils.addSpan("testSpan", attributes)
+        if (error) {
+            whenever(span.setStatus(StatusCode.ERROR)).thenReturn(span)
+            tracingUtils.addErrorSpan("testSpan", attributes)
+        } else {
+            tracingUtils.addSpan("testSpan", attributes)
+        }
 
         inOrder(tracer, builder, span) {
             verify(tracer).spanBuilder("testSpan")
             verify(builder).setAllAttributes(attributes)
             verify(builder).startSpan()
+            if (error) verify(span).setStatus(StatusCode.ERROR)
             verify(span).end()
         }
+        verifyNoMoreInteractions(span)
     }
 
     companion object {
