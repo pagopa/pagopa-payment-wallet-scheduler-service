@@ -67,9 +67,9 @@ microservice-chart:
       memory: "756Mi"
       cpu: "600m"
   autoscaling:
-    enable: false
-    minReplica: 0
-    maxReplica: 1
+    enable: true
+    minReplica: 3
+    maxReplica: 3
     pollingInterval: 10 # seconds
     cooldownPeriod: 50 # seconds
     triggers:
@@ -128,7 +128,7 @@ microservice-chart:
     PAYMENT_WALLET_JOB_EXECUTION_START_DATE: "2000-01-01T00:00:00Z"
     PAYMENT_WALLET_JOB_EXECUTION_END_DATE: "2000-01-01T00:00:00Z"
     PAYMENT_WALLET_JOB_EXECUTION_LOCK_TTL_SECONDS: "60"
-    LIFECYCLE_MANAGEMENT_JOB_EXECUTION_CRON: "-" # 0 */1 * * * *
+    LIFECYCLE_MANAGEMENT_JOB_EXECUTION_CRON: "0 */1 * * * *"
     LIFECYCLE_MANAGEMENT_JOB_EXECUTION_DAYS_THRESHOLD: "90"
     LIFECYCLE_MANAGEMENT_JOB_EXECUTION_LOCK_TTL_SECONDS: "300" # lock covers five iterations of the job, to avoid concurrent executions
     LIFECYCLE_MANAGEMENT_JOB_QUERY_SETTINGS_LOW_RATE: "40" #to tune up
