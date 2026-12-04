@@ -85,15 +85,9 @@ class LifecycleManagementService(
                     .bulkUpdateTtl(idsToDelete, ttl)
                     .doOnNext {
                         walletsToDelete.forEach { wallet ->
-                            val stat =
-                                LifeCycleTracerUtils.WalletLifecycleItemStats(
-                                    wallet.status,
-                                    ttl.toLong(),
-                                    wallet.id
-                                )
                             tracingUtils.addSpan(
-                                stat.WALLET_LIFECYCLE_ITEM_SPAN_NAME,
-                                stat.getSpanAttributes(stat.status, stat.ttlApplied, stat.walletId)
+                                LifeCycleTracerUtils.ITEM_SPAN_NAME,
+                                LifeCycleTracerUtils.itemAttributes(wallet.status, wallet.id)
                             )
                         }
                     }
@@ -141,6 +135,10 @@ class LifecycleManagementService(
         walletContractDeactivationDlqRepository
             .save(ContractDeactivationDlqDocument(walletId, OffsetDateTime.now().toString()))
             .doOnNext {
+                tracingUtils.addErrorSpan(
+                    LifeCycleTracerUtils.DEADLETTER_WRITE_SPAN_NAME,
+                    LifeCycleTracerUtils.deadLetterWriteAttributes(walletId)
+                )
                 logger.info(
                     "Wallet $walletId reached the deactivation retry limit and was added to the DLQ"
                 )
