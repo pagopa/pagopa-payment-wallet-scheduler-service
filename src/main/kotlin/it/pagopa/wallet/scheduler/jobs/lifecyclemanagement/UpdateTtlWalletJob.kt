@@ -52,18 +52,12 @@ class UpdateTtlWalletJob(
             .elapsed()
             .map { (elapsedMs, setWalletsTtlResult) ->
                 val count = setWalletsTtlResult.updatedWallets
-                val lifecycleSessionStats =
-                    LifeCycleTracerUtils.WalletLifecycleSessionStats(
-                        totalItem = count.toLong(),
-                        elapsedTime = elapsedMs,
-                        lastProcessedTimestamp = setWalletsTtlResult.lastProcessedTimestamp
-                    )
                 tracingUtils.addSpan(
-                    lifecycleSessionStats.WALLET_LIFECYCLE_SESSION_SPAN_NAME,
-                    lifecycleSessionStats.getSpanAttributes(
-                        lifecycleSessionStats.totalItem,
-                        lifecycleSessionStats.elapsedTime,
-                        lifecycleSessionStats.lastProcessedTimestamp
+                    LifeCycleTracerUtils.SESSION_SPAN_NAME,
+                    LifeCycleTracerUtils.sessionAttributes(
+                        totalItems = count.toLong(),
+                        elapsedMs = elapsedMs,
+                        lastProcessedTimestamp = setWalletsTtlResult.lastProcessedTimestamp
                     )
                 )
                 count
