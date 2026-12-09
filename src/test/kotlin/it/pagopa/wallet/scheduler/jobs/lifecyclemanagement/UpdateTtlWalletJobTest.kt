@@ -7,20 +7,14 @@ import it.pagopa.wallet.scheduler.config.properties.LifecycleManagementQueryConf
 import it.pagopa.wallet.scheduler.config.properties.QuerySettings
 import it.pagopa.wallet.scheduler.jobs.config.LifecycleManagementJobConfiguration
 import it.pagopa.wallet.scheduler.services.LifecycleManagementService
+import it.pagopa.wallet.scheduler.services.RedisResumePolicyService
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import org.junit.jupiter.api.Test
-import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.doNothing
-import org.mockito.kotlin.eq
-import org.mockito.kotlin.given
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.times
-import org.mockito.kotlin.verify
+import org.mockito.kotlin.*
 import reactor.core.publisher.Mono
 import reactor.test.StepVerifier
 
@@ -28,6 +22,7 @@ class UpdateTtlWalletJobTest {
 
     private val lifecycleManagementService: LifecycleManagementService = mock()
     private val tracingUtils: TracingUtils = mock()
+    private val redisResumePolicyService: RedisResumePolicyService = mock()
 
     private val queryConfig =
         LifecycleManagementQueryConfig(
@@ -38,22 +33,34 @@ class UpdateTtlWalletJobTest {
             ttlSeconds = 600
         )
     private val updateTtlWalletJob =
-        UpdateTtlWalletJob(lifecycleManagementService, queryConfig, tracingUtils)
+        UpdateTtlWalletJob(
+            lifecycleManagementService,
+            queryConfig,
+            tracingUtils,
+            redisResumePolicyService
+        )
 
     @Test
     fun `Should execute process successfully`() {
         // pre-requisites
         val endDate = Instant.now()
-        val lastProcessedTimestamp = endDate.toString()
+        val batchFirstUpdateTimestamp = endDate.plus(Duration.ofHours(1))
+        val lastProcessedTimestamp = batchFirstUpdateTimestamp.plus(Duration.ofHours(1))
         val lifecycleManagementJobConfiguration = LifecycleManagementJobConfiguration(endDate)
         val invocationDelay = Duration.ofMillis(750)
 
-        given(lifecycleManagementService.setWalletsTtl(endDate, 10, invocationDelay))
+        given(redisResumePolicyService.getResumeTimestamp(any()))
+            .willReturn(Mono.just(Instant.EPOCH))
+        given(redisResumePolicyService.saveResumeTimestamp(any(), any()))
+            .willReturn(Mono.just(true))
+
+        given(lifecycleManagementService.setWalletsTtl(Instant.EPOCH, endDate, 10, invocationDelay))
             .willReturn(
                 Mono.just(
                     LifecycleManagementService.SetWalletsTtlResult(
                         updatedWallets = 1,
-                        lastProcessedTimestamp = lastProcessedTimestamp
+                        lastProcessedTimestamp = lastProcessedTimestamp.toString(),
+                        batchFirstUpdateDate = batchFirstUpdateTimestamp.toString()
                     )
                 )
             )
@@ -65,17 +72,22 @@ class UpdateTtlWalletJobTest {
             .verifyComplete()
 
         // verifications
-        verify(lifecycleManagementService).setWalletsTtl(endDate, 10, invocationDelay)
+        verify(lifecycleManagementService)
+            .setWalletsTtl(Instant.EPOCH, endDate, 10, invocationDelay)
         val attributesCaptor = argumentCaptor<Attributes>()
         verify(tracingUtils, times(1))
             .addSpan(eq("payWalletLifeCycleSession"), attributesCaptor.capture())
+        verify(redisResumePolicyService, times(1))
+            .getResumeTimestamp("lifecycle-management-wallet-job")
+        verify(redisResumePolicyService, times(1))
+            .saveResumeTimestamp("lifecycle-management-wallet-job", batchFirstUpdateTimestamp)
 
         val attrs = attributesCaptor.firstValue
         assertEquals(3, attrs.size())
         assertEquals(1L, attrs.get(AttributeKey.longKey("payWallet.lifeCycle.session.totalItems")))
         assertNotNull(attrs.get(AttributeKey.longKey("payWallet.lifeCycle.session.elapsedTime")))
         assertEquals(
-            lastProcessedTimestamp,
+            lastProcessedTimestamp.toString(),
             attrs.get(AttributeKey.stringKey("payWallet.lifeCycle.session.lastProcessedTimestamp"))
         )
     }

@@ -37,11 +37,16 @@ class LifecycleManagementService(
 
     val logger: Logger = LoggerFactory.getLogger(this.javaClass)
 
-    data class SetWalletsTtlResult(val updatedWallets: Int, val lastProcessedTimestamp: String)
+    data class SetWalletsTtlResult(
+        val updatedWallets: Int,
+        val lastProcessedTimestamp: String,
+        val batchFirstUpdateDate: String
+    )
 
     private data class WalletEvaluation(val walletToDelete: Wallet?, val updateDate: String)
 
     fun setWalletsTtl(
+        startDate: Instant,
         endDate: Instant,
         queryLimit: Int,
         invocationDelay: Duration
@@ -49,6 +54,7 @@ class LifecycleManagementService(
         return repository
             .findWalletToDelete(
                 ALLOWED_STATUSES,
+                startDate.toString(),
                 endDate.toString(),
                 queryConfig.contractDeactivationMaxRetries,
                 queryLimit
@@ -77,6 +83,7 @@ class LifecycleManagementService(
             .filter { it.isNotEmpty() }
             .flatMap { evaluations ->
                 val lastProcessedTimestamp = evaluations.maxOf { it.updateDate }
+                val batchFirstUpdateDate = evaluations.minOf { it.updateDate }
                 val walletsToDelete = evaluations.mapNotNull { it.walletToDelete }
                 val idsToDelete = walletsToDelete.map { it.id }
                 val ttl = queryConfig.ttlSeconds
@@ -94,11 +101,18 @@ class LifecycleManagementService(
                     .map { updatedCount ->
                         SetWalletsTtlResult(
                             updatedWallets = updatedCount,
-                            lastProcessedTimestamp = lastProcessedTimestamp
+                            lastProcessedTimestamp = lastProcessedTimestamp,
+                            batchFirstUpdateDate = batchFirstUpdateDate
                         )
                     }
             }
-            .defaultIfEmpty(SetWalletsTtlResult(updatedWallets = 0, lastProcessedTimestamp = ""))
+            .defaultIfEmpty(
+                SetWalletsTtlResult(
+                    updatedWallets = 0,
+                    lastProcessedTimestamp = "",
+                    batchFirstUpdateDate = ""
+                )
+            )
     }
 
     private fun deactivateContract(wallet: Wallet): Mono<WalletEvaluation> {
