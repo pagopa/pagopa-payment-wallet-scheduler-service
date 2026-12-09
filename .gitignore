@@ -34,3 +34,5 @@ hs_err_pid*
 build
 /.gradle
 .env
+/out/production/classes/META-INF/pagopa-payment-wallet-scheduler-service.kotlin_module
+/out/test/classes/META-INF/pagopa-payment-wallet-scheduler-service_test.kotlin_module

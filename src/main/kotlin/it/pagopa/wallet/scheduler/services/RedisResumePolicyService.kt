@@ -2,9 +2,9 @@ package it.pagopa.wallet.scheduler.services
 
 import it.pagopa.wallet.scheduler.config.properties.RedisResumePolicyConfig
 import it.pagopa.wallet.scheduler.repositories.redis.ReactiveResumeTimestampWrapper
-import it.pagopa.wallet.scheduler.repositories.redis.ResumeTimestamp
+import it.pagopa.wallet.scheduler.repositories.redis.documents.ResumeTimestampDocument
+import it.pagopa.wallet.scheduler.repositories.redis.documents.TimeWindow
 import java.time.Duration
-import java.time.Instant
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import reactor.core.publisher.Mono
@@ -16,15 +16,14 @@ class RedisResumePolicyService(
 ) : ResumePolicyService {
     private val logger = LoggerFactory.getLogger(RedisResumePolicyService::class.java)
 
-    override fun getResumeTimestamp(target: String): Mono<Instant> {
-        return reactiveResumeTimestampWrapper.findById(target).map { it.timestamp }
+    override fun getResumeTimestamp(target: String): Mono<TimeWindow> {
+        return reactiveResumeTimestampWrapper.findById(target).map { it.timeWindow }
     }
 
-    override fun saveResumeTimestamp(target: String, timestamp: Instant): Mono<Boolean> {
-        logger.info("Saving instant: {} with target: {}", timestamp.toString(), target)
-        val resumeTimestamp = ResumeTimestamp(target, timestamp)
+    override fun saveResumeTimestamp(target: String, timeWindow: TimeWindow): Mono<Boolean> {
+        logger.info("Saving instant: {} with time window: {}", timeWindow, target)
         return reactiveResumeTimestampWrapper.save(
-            resumeTimestamp,
+            ResumeTimestampDocument(id = target, timeWindow = timeWindow),
             Duration.ofMinutes(redisResumePolicyConfig.ttlInMin)
         )
     }

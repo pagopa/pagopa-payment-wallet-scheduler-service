@@ -4,10 +4,10 @@ import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import it.pagopa.wallet.scheduler.config.properties.RedisJobLockPolicyConfig
 import it.pagopa.wallet.scheduler.config.properties.RedisResumePolicyConfig
-import it.pagopa.wallet.scheduler.repositories.redis.ExclusiveLockDocument
 import it.pagopa.wallet.scheduler.repositories.redis.ReactiveExclusiveLockDocumentWrapper
 import it.pagopa.wallet.scheduler.repositories.redis.ReactiveResumeTimestampWrapper
-import it.pagopa.wallet.scheduler.repositories.redis.ResumeTimestamp
+import it.pagopa.wallet.scheduler.repositories.redis.documents.ExclusiveLockDocument
+import it.pagopa.wallet.scheduler.repositories.redis.documents.ResumeTimestampDocument
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.data.redis.connection.ReactiveRedisConnectionFactory
@@ -34,11 +34,14 @@ class RedisConfig(
 
         // serializer
         val keySer = StringRedisSerializer()
-        val valueSer = Jackson2JsonRedisSerializer(objectMapper, ResumeTimestamp::class.java)
+        val valueSer =
+            Jackson2JsonRedisSerializer(objectMapper, ResumeTimestampDocument::class.java)
 
         // serialization context
         val ctx =
-            RedisSerializationContext.newSerializationContext<String, ResumeTimestamp>(keySer)
+            RedisSerializationContext.newSerializationContext<String, ResumeTimestampDocument>(
+                    keySer
+                )
                 .key(keySer)
                 .value(valueSer)
                 .hashKey(keySer)

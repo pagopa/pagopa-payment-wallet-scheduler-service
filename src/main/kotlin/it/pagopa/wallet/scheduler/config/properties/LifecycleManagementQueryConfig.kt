@@ -11,7 +11,8 @@ data class LifecycleManagementQueryConfig(
     val contractDeactivationMaxRetries: Int,
     val contractDeactivationLowRateDelayMs: Long,
     val contractDeactivationHighRateDelayMs: Long,
-    val ttlSeconds: Int
+    val ttlSeconds: Int,
+    val windowStepSeconds: Long
 ) {
     val lifeCycleManagementTimeBasedRate = TimeBasedRate.fromQuerySettings(settings)
     private val lowRateDelay = Duration.ofMillis(contractDeactivationLowRateDelayMs)

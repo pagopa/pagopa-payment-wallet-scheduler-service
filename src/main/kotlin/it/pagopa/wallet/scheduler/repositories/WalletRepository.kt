@@ -26,12 +26,13 @@ interface WalletRepository : ReactiveCrudRepository<Wallet, String> {
     ): Flux<Wallet>
 
     @Aggregation(
-        "{\$match: { 'ttl': null, 'status': {'\$in':?0}, 'updateDate': {'\$lte': '?1'}, '\$or': [{ 'deactivationRetryCount': null }, { 'deactivationRetryCount': {'\$lt': ?2} }] }}",
+        "{\$match: { 'updateDate': {'\$gte': '?1', '\$lte': '?2'}, 'status': {'\$ne':?0}, '\$or': [{ 'deactivationRetryCount': null }, { 'deactivationRetryCount': {'\$lt': ?3} }]}}",
         "{\$sort: {'updateDate': 1}}",
-        "{\$limit: ?3}",
+        "{\$limit: ?4}",
     )
     fun findWalletToDelete(
-        statuses: Set<WalletStatus>,
+        excludedStatus: WalletStatus,
+        startDate: String,
         endDate: String,
         contractDeactivationMaxRetries: Int,
         limit: Int
