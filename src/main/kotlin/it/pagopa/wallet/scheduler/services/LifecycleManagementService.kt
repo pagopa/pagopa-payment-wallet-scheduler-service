@@ -30,10 +30,6 @@ class LifecycleManagementService(
     private val queryConfig: LifecycleManagementQueryConfig,
     private val tracingUtils: TracingUtils
 ) {
-    companion object {
-        // All possible statuses except for "VALIDATED"
-        private val ALLOWED_STATUSES = WalletStatus.entries.toSet().minus(WalletStatus.VALIDATED)
-    }
 
     val logger: Logger = LoggerFactory.getLogger(this.javaClass)
 
@@ -53,7 +49,7 @@ class LifecycleManagementService(
     ): Mono<SetWalletsTtlResult> {
         return repository
             .findWalletToDelete(
-                ALLOWED_STATUSES,
+                WalletStatus.VALIDATED,
                 startDate.toString(),
                 endDate.toString(),
                 queryConfig.contractDeactivationMaxRetries,

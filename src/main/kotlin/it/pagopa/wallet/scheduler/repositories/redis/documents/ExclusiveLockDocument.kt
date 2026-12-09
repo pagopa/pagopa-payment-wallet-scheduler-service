@@ -1,4 +1,4 @@
-package it.pagopa.wallet.scheduler.repositories.redis
+package it.pagopa.wallet.scheduler.repositories.redis.documents
 
 import java.time.OffsetDateTime
 import org.springframework.data.annotation.Id
