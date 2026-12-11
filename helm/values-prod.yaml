@@ -17,10 +17,10 @@ microservice-chart:
     envConfig:
       OTEL_SERVICE_NAME: "pagopa-payment-wallet-scheduler-service-blue"
       OTEL_RESOURCE_ATTRIBUTES: "service.name=pagopa-payment-wallet-scheduler-service-blue,deployment.environment=prod"
-    envSecret: {}
+    envSecret: { }
   image:
     repository: pagopapitncoreacr.azurecr.io/pagopapaymentwalletschedulerservice
-    tag: "0.16.0"
+    tag: "0.19.0"
     pullPolicy: Always
   livenessProbe:
     httpGet:
@@ -38,7 +38,7 @@ microservice-chart:
     periodSeconds: 10
   deployment:
     create: true
-    replicas: 0
+    replicas: 3
   service:
     create: true
     type: ClusterIP
@@ -51,9 +51,9 @@ microservice-chart:
     servicePort: 8080
   serviceAccount:
     create: false
-    annotations: {}
+    annotations: { }
     name: "pay-wallet-workload-identity"
-  podAnnotations: {}
+  podAnnotations: { }
   podSecurityContext:
     seccompProfile:
       type: RuntimeDefault
@@ -67,9 +67,9 @@ microservice-chart:
       memory: "756Mi"
       cpu: "600m"
   autoscaling:
-    enable: false
-    minReplica: 0
-    maxReplica: 1
+    enable: true
+    minReplica: 3
+    maxReplica: 3
     pollingInterval: 10 # seconds
     cooldownPeriod: 50 # seconds
     triggers:
@@ -127,26 +127,31 @@ microservice-chart:
     PAYMENT_WALLET_JOB_EXECUTION_START_DATE: "2000-01-01T00:00:00Z"
     PAYMENT_WALLET_JOB_EXECUTION_END_DATE: "2000-01-01T00:00:00Z"
     PAYMENT_WALLET_JOB_EXECUTION_LOCK_TTL_SECONDS: "60"
-    LIFECYCLE_MANAGEMENT_JOB_EXECUTION_CRON: "-"
+    LIFECYCLE_MANAGEMENT_JOB_EXECUTION_CRON: "0 */1 * * * *"
     LIFECYCLE_MANAGEMENT_JOB_EXECUTION_DAYS_THRESHOLD: "90"
-    LIFECYCLE_MANAGEMENT_JOB_EXECUTION_LOCK_TTL_SECONDS: "60" #to tune up
-    LIFECYCLE_MANAGEMENT_JOB_QUERY_SETTINGS_LOW_RATE: "1" #to tune up
-    LIFECYCLE_MANAGEMENT_JOB_QUERY_SETTINGS_HIGH_RATE: "5" #to tune up
-    LIFECYCLE_MANAGEMENT_JOB_QUERY_SETTINGS_RAMP_UP_DURATION_SECONDS: "7200" #to tune up
-    LIFECYCLE_MANAGEMENT_JOB_QUERY_SETTINGS_BURST_START_WINDOW: "22:00" #to tune up
-    LIFECYCLE_MANAGEMENT_JOB_QUERY_SETTINGS_BURST_END_WINDOW: "06:00" #to tune up
-    LIFECYCLE_MANAGEMENT_JOB_TTL_SHORT_TERM_RETENTION_DAYS: "90"
-    LIFECYCLE_MANAGEMENT_JOB_TTL_LONG_TERM_RETENTION_YEARS: "10"
-    LIFECYCLE_MANAGEMENT_JOB_TTL_INSTANT_DELETE_TTL_SECONDS: "5"
+    LIFECYCLE_MANAGEMENT_JOB_EXECUTION_LOCK_TTL_SECONDS: "300" # lock covers five iterations of the job, to avoid concurrent executions
+    LIFECYCLE_MANAGEMENT_JOB_QUERY_SETTINGS_LOW_RATE: "40" #to tune up
+    LIFECYCLE_MANAGEMENT_JOB_QUERY_SETTINGS_HIGH_RATE: "80" #to tune up
+    LIFECYCLE_MANAGEMENT_JOB_QUERY_SETTINGS_RAMP_UP_DURATION_SECONDS: "300" #to tune up
+    LIFECYCLE_MANAGEMENT_JOB_QUERY_SETTINGS_BURST_START_WINDOW: "02:00" # system default time, UTC in K8S env - Italy time: 03:00 CET, 04:00 CEST
+    LIFECYCLE_MANAGEMENT_JOB_QUERY_SETTINGS_BURST_END_WINDOW: "05:00" # system default time, UTC in K8S env - Italy time: 06:00 CET, 07:00 CEST
+    LIFECYCLE_MANAGEMENT_JOB_QUERY_CONTRACT_DEACTIVATION_MAX_RETRIES: "3"
+    LIFECYCLE_MANAGEMENT_JOB_QUERY_CONTRACT_DEACTIVATION_LOW_RATE_DELAY_MS: "1000" # 1 rps
+    LIFECYCLE_MANAGEMENT_JOB_QUERY_CONTRACT_DEACTIVATION_HIGH_RATE_DELAY_MS: "500" # 2 rps
+    LIFECYCLE_MANAGEMENT_JOB_QUERY_TTL_SECONDS: "5"
+    WALLET_SERVICE_URI: "https://itnprod.pay-wallet.internal.platform.pagopa.it/pagopa-wallet-service"
+    WALLET_SERVICE_TIMEOUT: "10000"
+    WALLET_SERVICE_CONNECTION_TIMEOUT: "10000"
   envSecret:
     OTEL_EXPORTER_OTLP_HEADERS: elastic-otel-token-header
     MONGO_PASSWORD: mongo-wallet-password
     REDIS_PASSWORD: redis-std-wallet-password
     SCHEDULER_CDC_QUEUE_CONNECTION_STRING: wallet-storage-connection-string
+    WALLET_SERVICE_API_KEY: payment-wallet-service-active-api-key
   keyvault:
     name: "pagopa-p-pay-wallet-kv"
     tenantId: "7788edaf-0346-4068-9d79-c868aed15b3d"
-  nodeSelector: {}
+  nodeSelector: { }
   tolerations:
     - effect: "NoSchedule"
       key: "paymentWalletOnly"
@@ -168,7 +173,7 @@ microservice-chart:
             labelSelector:
               matchLabels:
                 app.kubernetes.io/instance: pagopapaymentwalletschedulerservice
-            namespaces: ["pay-wallet"]
+            namespaces: [ "pay-wallet" ]
             topologyKey: topology.kubernetes.io/zone
   azure:
     workloadIdentityClientId: 48a74dad-26f3-4916-ba45-ddda27d950b1

@@ -30,6 +30,7 @@ services:
       retries: 30
     volumes:
       - ./docker-local/mongo/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+      - ./integration-test/lifecycle-fixtures.json:/fixtures/lifecycle-fixtures.json:ro
     networks:
       - pagopa-wallet-scheduler-net
 
@@ -45,6 +46,22 @@ services:
       - "8400:8080"
     depends_on:
       - mongodb
+    networks:
+      - pagopa-wallet-scheduler-net
+
+  pagopa-wallet-service-mock:
+    container_name: pagopa-wallet-service-mock
+    build:
+      context: .
+      dockerfile: ./docker-local/wallet-service-mock/Dockerfile.wallet-service
+    volumes:
+      - type: bind
+        source: ./docker-local/wallet-service-mock
+        target: /config
+        read_only: true
+      - ./integration-test/lifecycle-fixtures.json:/fixtures/lifecycle-fixtures.json:ro
+    ports:
+      - "8401:3000"
     networks:
       - pagopa-wallet-scheduler-net
 
