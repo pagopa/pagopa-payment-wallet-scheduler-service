@@ -65,7 +65,7 @@ class LifecycleManagementServiceTest {
         stubSearch(Flux.empty())
 
         StepVerifier.create(service.setWalletsTtl(startDate, endDate, queryLimit, invocationDelay))
-            .expectNext(SetWalletsTtlResult(0, "", ""))
+            .expectNext(SetWalletsTtlResult(0, null, null))
             .verifyComplete()
 
         verify(walletRepository)

@@ -81,7 +81,7 @@ class UpdateTtlWalletJob(
                             LifeCycleTracerUtils.sessionAttributes(
                                 totalItems = count.toLong(),
                                 elapsedMs = elapsedMs,
-                                lastProcessedTimestamp = setWalletsTtlResult.endDate
+                                lastProcessedTimestamp = setWalletsTtlResult.endDate.toString()
                             )
                         )
                         redisResumePolicyService
@@ -108,7 +108,7 @@ class UpdateTtlWalletJob(
         result: LifecycleManagementService.SetWalletsTtlResult,
         configurationEndDate: Instant
     ): TimeWindow {
-        return if (result.startDate.isNotBlank() && result.endDate.isNotBlank()) {
+        return if (!result.startDate.isNullOrBlank() && !result.endDate.isNullOrBlank()) {
             TimeWindow(
                 startTimestamp = Instant.parse(result.startDate),
                 endTimestamp =

@@ -39,8 +39,8 @@ class LifecycleManagementService(
 
     data class SetWalletsTtlResult(
         val updatedWallets: Int,
-        val startDate: String,
-        val endDate: String
+        val startDate: String?,
+        val endDate: String?
     )
 
     private data class WalletEvaluation(val walletToDelete: Wallet?, val updateDate: String)
@@ -106,7 +106,9 @@ class LifecycleManagementService(
                         )
                     }
             }
-            .defaultIfEmpty(SetWalletsTtlResult(updatedWallets = 0, endDate = "", startDate = ""))
+            .defaultIfEmpty(
+                SetWalletsTtlResult(updatedWallets = 0, endDate = null, startDate = null)
+            )
     }
 
     private fun deactivateContract(wallet: Wallet): Mono<WalletEvaluation> {
