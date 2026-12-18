@@ -6,6 +6,7 @@ import it.pagopa.wallet.scheduler.common.tracing.TracingUtils
 import it.pagopa.wallet.scheduler.config.properties.LifecycleManagementQueryConfig
 import it.pagopa.wallet.scheduler.config.properties.QuerySettings
 import it.pagopa.wallet.scheduler.jobs.config.LifecycleManagementJobConfiguration
+import it.pagopa.wallet.scheduler.repositories.redis.documents.TimeWindow
 import it.pagopa.wallet.scheduler.services.LifecycleManagementService
 import it.pagopa.wallet.scheduler.services.RedisResumePolicyService
 import java.time.Duration
@@ -30,7 +31,8 @@ class UpdateTtlWalletJobTest {
             contractDeactivationMaxRetries = 3,
             contractDeactivationLowRateDelayMs = 750,
             contractDeactivationHighRateDelayMs = 750,
-            ttlSeconds = 600
+            ttlSeconds = 600,
+            windowStepSeconds = 3600,
         )
     private val updateTtlWalletJob =
         UpdateTtlWalletJob(
@@ -43,24 +45,23 @@ class UpdateTtlWalletJobTest {
     @Test
     fun `Should execute process successfully`() {
         // pre-requisites
-        val endDate = Instant.now()
-        val batchFirstUpdateTimestamp = endDate.plus(Duration.ofHours(1))
-        val lastProcessedTimestamp = batchFirstUpdateTimestamp.plus(Duration.ofHours(1))
+        val startDate = Instant.now()
+        val endDate = Instant.now().plusSeconds(3600)
         val lifecycleManagementJobConfiguration = LifecycleManagementJobConfiguration(endDate)
         val invocationDelay = Duration.ofMillis(750)
 
         given(redisResumePolicyService.getResumeTimestamp(any()))
-            .willReturn(Mono.just(Instant.EPOCH))
+            .willReturn(Mono.just(TimeWindow(startDate, endDate)))
         given(redisResumePolicyService.saveResumeTimestamp(any(), any()))
             .willReturn(Mono.just(true))
 
-        given(lifecycleManagementService.setWalletsTtl(Instant.EPOCH, endDate, 10, invocationDelay))
+        given(lifecycleManagementService.setWalletsTtl(any(), any(), any(), any()))
             .willReturn(
                 Mono.just(
                     LifecycleManagementService.SetWalletsTtlResult(
                         updatedWallets = 1,
-                        lastProcessedTimestamp = lastProcessedTimestamp.toString(),
-                        batchFirstUpdateDate = batchFirstUpdateTimestamp.toString()
+                        startDate = startDate.toString(),
+                        endDate = endDate.toString(),
                     )
                 )
             )
@@ -72,22 +73,21 @@ class UpdateTtlWalletJobTest {
             .verifyComplete()
 
         // verifications
-        verify(lifecycleManagementService)
-            .setWalletsTtl(Instant.EPOCH, endDate, 10, invocationDelay)
+        verify(lifecycleManagementService).setWalletsTtl(startDate, endDate, 10, invocationDelay)
         val attributesCaptor = argumentCaptor<Attributes>()
         verify(tracingUtils, times(1))
             .addSpan(eq("payWalletLifeCycleSession"), attributesCaptor.capture())
         verify(redisResumePolicyService, times(1))
             .getResumeTimestamp("lifecycle-management-wallet-job")
         verify(redisResumePolicyService, times(1))
-            .saveResumeTimestamp("lifecycle-management-wallet-job", batchFirstUpdateTimestamp)
+            .saveResumeTimestamp("lifecycle-management-wallet-job", TimeWindow(startDate, endDate))
 
         val attrs = attributesCaptor.firstValue
         assertEquals(3, attrs.size())
         assertEquals(1L, attrs.get(AttributeKey.longKey("payWallet.lifeCycle.session.totalItems")))
         assertNotNull(attrs.get(AttributeKey.longKey("payWallet.lifeCycle.session.elapsedTime")))
         assertEquals(
-            lastProcessedTimestamp.toString(),
+            endDate.toString(),
             attrs.get(AttributeKey.stringKey("payWallet.lifeCycle.session.lastProcessedTimestamp"))
         )
     }

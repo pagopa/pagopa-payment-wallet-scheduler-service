@@ -65,6 +65,7 @@ class LifecycleManagementScheduleValidationTest {
             contractDeactivationMaxRetries = 2,
             contractDeactivationLowRateDelayMs = 1000,
             contractDeactivationHighRateDelayMs = 500,
-            ttlSeconds = 5
+            ttlSeconds = 5,
+            windowStepSeconds = 3600,
         )
 }

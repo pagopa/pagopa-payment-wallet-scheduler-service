@@ -30,13 +30,17 @@ class LifecycleManagementService(
     private val queryConfig: LifecycleManagementQueryConfig,
     private val tracingUtils: TracingUtils
 ) {
+    companion object {
+        // All possible statuses except for "VALIDATED"
+        private val ALLOWED_STATUSES = WalletStatus.entries.toSet().minus(WalletStatus.VALIDATED)
+    }
 
     val logger: Logger = LoggerFactory.getLogger(this.javaClass)
 
     data class SetWalletsTtlResult(
         val updatedWallets: Int,
-        val lastProcessedTimestamp: String,
-        val batchFirstUpdateDate: String
+        val startDate: String,
+        val endDate: String
     )
 
     private data class WalletEvaluation(val walletToDelete: Wallet?, val updateDate: String)
@@ -49,7 +53,7 @@ class LifecycleManagementService(
     ): Mono<SetWalletsTtlResult> {
         return repository
             .findWalletToDelete(
-                WalletStatus.VALIDATED,
+                ALLOWED_STATUSES,
                 startDate.toString(),
                 endDate.toString(),
                 queryConfig.contractDeactivationMaxRetries,
@@ -97,18 +101,12 @@ class LifecycleManagementService(
                     .map { updatedCount ->
                         SetWalletsTtlResult(
                             updatedWallets = updatedCount,
-                            lastProcessedTimestamp = lastProcessedTimestamp,
-                            batchFirstUpdateDate = batchFirstUpdateDate
+                            startDate = batchFirstUpdateDate,
+                            endDate = lastProcessedTimestamp
                         )
                     }
             }
-            .defaultIfEmpty(
-                SetWalletsTtlResult(
-                    updatedWallets = 0,
-                    lastProcessedTimestamp = "",
-                    batchFirstUpdateDate = ""
-                )
-            )
+            .defaultIfEmpty(SetWalletsTtlResult(updatedWallets = 0, endDate = "", startDate = ""))
     }
 
     private fun deactivateContract(wallet: Wallet): Mono<WalletEvaluation> {

@@ -47,7 +47,8 @@ class LifecycleManagementServiceTest {
             contractDeactivationMaxRetries = 3,
             contractDeactivationLowRateDelayMs = invocationDelay.toMillis(),
             contractDeactivationHighRateDelayMs = invocationDelay.toMillis(),
-            ttlSeconds = 600
+            ttlSeconds = 600,
+            windowStepSeconds = 3600
         )
     private val service =
         LifecycleManagementService(
@@ -192,8 +193,8 @@ class LifecycleManagementServiceTest {
             .expectNext(
                 SetWalletsTtlResult(
                     1,
-                    failed.updateDate.toString(),
-                    batchFirstUpdateTimestamp.toString()
+                    batchFirstUpdateTimestamp.toString(),
+                    failed.updateDate.toString()
                 )
             )
             .verifyComplete()

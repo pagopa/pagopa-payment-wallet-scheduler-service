@@ -9,6 +9,7 @@ import it.pagopa.wallet.scheduler.common.cdc.AuditWalletDetails
 import it.pagopa.wallet.scheduler.common.cdc.WalletOnboardCompletedEvent
 import it.pagopa.wallet.scheduler.exceptions.NoWalletFoundException
 import it.pagopa.wallet.scheduler.jobs.config.OnboardedPaymentWalletJobConfiguration
+import it.pagopa.wallet.scheduler.repositories.redis.documents.TimeWindow
 import it.pagopa.wallet.scheduler.services.CdcEventDispatcherService
 import it.pagopa.wallet.scheduler.services.RedisResumePolicyService
 import it.pagopa.wallet.scheduler.services.WalletService
@@ -83,7 +84,8 @@ class OnboardedPaymentWalletJobTest {
         given(cdcEventDispatcherService.dispatchEvent(any())).willAnswer {
             mono { it.arguments[0] }
         }
-        given(redisResumePolicyService.getResumeTimestamp(any())).willReturn(Mono.just(startDate))
+        given(redisResumePolicyService.getResumeTimestamp(any()))
+            .willReturn(Mono.just(TimeWindow(startDate, endDate)))
 
         given { redisResumePolicyService.saveResumeTimestamp(anyOrNull(), anyOrNull()) }
             .willReturn(Mono.just(true))
@@ -150,7 +152,8 @@ class OnboardedPaymentWalletJobTest {
         given(cdcEventDispatcherService.dispatchEvent(any())).willAnswer {
             mono { it.arguments[0] }
         }
-        given(redisResumePolicyService.getResumeTimestamp(any())).willReturn(Mono.just(startDate))
+        given(redisResumePolicyService.getResumeTimestamp(any()))
+            .willReturn(Mono.just(TimeWindow(startDate, endDate)))
 
         given { redisResumePolicyService.saveResumeTimestamp(anyOrNull(), anyOrNull()) }
             .willReturn(Mono.just(true))
@@ -167,7 +170,8 @@ class OnboardedPaymentWalletJobTest {
         val jobConf = OnboardedPaymentWalletJobConfiguration(startDate, endDate)
 
         given(walletService.getWalletsForCdcIngestion(any(), any())).willReturn(Flux.empty())
-        given(redisResumePolicyService.getResumeTimestamp(any())).willReturn(Mono.just(startDate))
+        given(redisResumePolicyService.getResumeTimestamp(any()))
+            .willReturn(Mono.just(TimeWindow(startDate, endDate)))
 
         StepVerifier.create(onboardedPaymentWalletJob.process(jobConf))
             .expectError(NoWalletFoundException::class.java)
@@ -191,7 +195,8 @@ class OnboardedPaymentWalletJobTest {
         given(cdcEventDispatcherService.dispatchEvent(any())).willAnswer {
             mono { it.arguments[0] }
         }
-        given(redisResumePolicyService.getResumeTimestamp(any())).willReturn(Mono.just(startDate))
+        given(redisResumePolicyService.getResumeTimestamp(any()))
+            .willReturn(Mono.just(TimeWindow(startDate, endDate)))
 
         given { redisResumePolicyService.saveResumeTimestamp(anyOrNull(), anyOrNull()) }
             .willReturn(Mono.just(true))
@@ -201,7 +206,10 @@ class OnboardedPaymentWalletJobTest {
             .verifyComplete()
 
         verify(redisResumePolicyService)
-            .saveResumeTimestamp(onboardedPaymentWalletJob.id(), wallet.creationDate)
+            .saveResumeTimestamp(
+                onboardedPaymentWalletJob.id(),
+                TimeWindow(wallet.creationDate, wallet.updateDate)
+            )
     }
 
     @Test
@@ -213,7 +221,8 @@ class OnboardedPaymentWalletJobTest {
         val checkpoint = wallet.creationDate + Duration.ofSeconds(1)
         val foundWallets = listOf(wallet)
 
-        given(redisResumePolicyService.getResumeTimestamp(any())).willReturn(Mono.just(checkpoint))
+        given(redisResumePolicyService.getResumeTimestamp(any()))
+            .willReturn(Mono.just(TimeWindow(checkpoint, checkpoint)))
 
         given { redisResumePolicyService.saveResumeTimestamp(anyOrNull(), anyOrNull()) }
             .willReturn(Mono.just(true))
@@ -248,7 +257,8 @@ class OnboardedPaymentWalletJobTest {
         given(cdcEventDispatcherService.dispatchEvent(any())).willAnswer {
             mono { it.arguments[0] }
         }
-        given(redisResumePolicyService.getResumeTimestamp(any())).willReturn(Mono.just(startDate))
+        given(redisResumePolicyService.getResumeTimestamp(any()))
+            .willReturn(Mono.just(TimeWindow(endDate, endDate)))
 
         given { redisResumePolicyService.saveResumeTimestamp(anyOrNull(), anyOrNull()) }
             .willReturn(Mono.just(true))
@@ -258,6 +268,9 @@ class OnboardedPaymentWalletJobTest {
             .verifyComplete()
 
         verify(redisResumePolicyService)
-            .saveResumeTimestamp(onboardedPaymentWalletJob.id(), wallet2.creationDate)
+            .saveResumeTimestamp(
+                onboardedPaymentWalletJob.id(),
+                TimeWindow(wallet2.creationDate, wallet2.creationDate)
+            )
     }
 }
