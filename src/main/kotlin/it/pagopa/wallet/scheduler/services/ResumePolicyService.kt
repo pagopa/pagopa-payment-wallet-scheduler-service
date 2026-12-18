@@ -1,11 +1,10 @@
 package it.pagopa.wallet.scheduler.services
 
-import java.time.Instant
-import java.util.*
+import it.pagopa.wallet.scheduler.repositories.redis.documents.TimeWindow
 import reactor.core.publisher.Mono
 
 interface ResumePolicyService {
-    fun getResumeTimestamp(target: String): Mono<Instant>
+    fun getResumeTimestamp(target: String): Mono<TimeWindow>
 
-    fun saveResumeTimestamp(target: String, timestamp: Instant): Mono<Boolean>
+    fun saveResumeTimestamp(target: String, timeWindow: TimeWindow): Mono<Boolean>
 }

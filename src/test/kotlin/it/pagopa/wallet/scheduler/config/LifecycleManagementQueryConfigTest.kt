@@ -16,7 +16,8 @@ class LifecycleManagementQueryConfigTest {
             contractDeactivationMaxRetries = 2,
             contractDeactivationLowRateDelayMs = 2000,
             contractDeactivationHighRateDelayMs = 500,
-            ttlSeconds = 600
+            ttlSeconds = 600,
+            windowStepSeconds = 3600
         )
 
     @ParameterizedTest

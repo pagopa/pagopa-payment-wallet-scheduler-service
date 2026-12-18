@@ -7,6 +7,7 @@ import it.pagopa.wallet.scheduler.common.cdc.*
 import it.pagopa.wallet.scheduler.exceptions.NoWalletFoundException
 import it.pagopa.wallet.scheduler.jobs.ScheduledJob
 import it.pagopa.wallet.scheduler.jobs.config.OnboardedPaymentWalletJobConfiguration
+import it.pagopa.wallet.scheduler.repositories.redis.documents.TimeWindow
 import it.pagopa.wallet.scheduler.services.CdcEventDispatcherService
 import it.pagopa.wallet.scheduler.services.RedisResumePolicyService
 import it.pagopa.wallet.scheduler.services.WalletService
@@ -42,6 +43,7 @@ class OnboardedPaymentWalletJob(
             .getResumeTimestamp(id())
             .doOnNext { logger.info("Retrieved: $it") }
             .subscribeOn(Schedulers.boundedElastic())
+            .map { it.startTimestamp }
             .defaultIfEmpty(startDate)
             .flatMapMany { effectiveStartDate ->
                 walletService.getWalletsForCdcIngestion(
@@ -56,11 +58,10 @@ class OnboardedPaymentWalletJob(
             .flatMap { cdcEventDispatcherService.dispatchEvent(it) }
             .collectSortedList(compareBy<LoggingEvent> { OffsetDateTime.parse(it.timestamp) })
             .flatMap {
-                val lastTimestamp = it.last().timestamp
-
+                val lastTimestamp = Instant.parse(it.last().timestamp)
                 redisResumePolicyService
-                    .saveResumeTimestamp(id(), Instant.parse(lastTimestamp))
-                    .thenReturn(lastTimestamp)
+                    .saveResumeTimestamp(id(), TimeWindow(lastTimestamp, lastTimestamp))
+                    .thenReturn(lastTimestamp.toString())
             }
             .doOnError {
                 logger.error(

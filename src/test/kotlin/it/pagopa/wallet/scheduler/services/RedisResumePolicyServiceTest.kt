@@ -2,7 +2,8 @@ package it.pagopa.wallet.services
 
 import it.pagopa.wallet.scheduler.config.properties.RedisResumePolicyConfig
 import it.pagopa.wallet.scheduler.repositories.redis.ReactiveResumeTimestampWrapper
-import it.pagopa.wallet.scheduler.repositories.redis.ResumeTimestamp
+import it.pagopa.wallet.scheduler.repositories.redis.documents.ResumeTimestampDocument
+import it.pagopa.wallet.scheduler.repositories.redis.documents.TimeWindow
 import it.pagopa.wallet.scheduler.services.RedisResumePolicyService
 import it.pagopa.wallet.scheduler.services.ResumePolicyService
 import java.time.Instant
@@ -30,11 +31,11 @@ class RedisResumePolicyServiceTest {
 
     @Test
     fun `redis resume policy will get resume timestamp in case of cache hit`() {
-        val expected = Instant.now()
-        val resumeTimestamp = ResumeTimestamp("target_test", expected)
+        val expected = TimeWindow(Instant.now(), Instant.now().plusSeconds(5))
+        val resumeTimestampDocument = ResumeTimestampDocument("target_test", expected)
 
         whenever(reactiveResumeTimestampWrapper.findById(anyOrNull()))
-            .thenReturn(Mono.just(resumeTimestamp))
+            .thenReturn(Mono.just(resumeTimestampDocument))
 
         StepVerifier.create(redisResumePolicyService.getResumeTimestamp("target_test"))
             .expectNext(expected)
@@ -43,7 +44,7 @@ class RedisResumePolicyServiceTest {
 
     @Test
     fun `redis resume policy will save resume timestamp`() {
-        val expected: Instant = Instant.now()
+        val expected = TimeWindow(Instant.now(), Instant.now().plusSeconds(5))
         given(reactiveResumeTimestampWrapper.save(anyOrNull(), anyOrNull()))
             .willReturn(Mono.just(true))
 

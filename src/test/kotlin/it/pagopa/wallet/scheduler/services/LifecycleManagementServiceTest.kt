@@ -36,6 +36,7 @@ class LifecycleManagementServiceTest {
     private val walletBulkRepository: WalletBulkRepository = mock()
     private val walletServiceClient: WalletServiceClient = mock()
     private val tracingUtils: TracingUtils = mock()
+    private val startDate = Instant.EPOCH
     private val endDate = Instant.parse("2026-11-19T14:00:00Z")
     private val statuses = WalletStatus.entries.toSet().minus(WalletStatus.VALIDATED)
     private val invocationDelay = Duration.ofMillis(500)
@@ -46,7 +47,8 @@ class LifecycleManagementServiceTest {
             contractDeactivationMaxRetries = 3,
             contractDeactivationLowRateDelayMs = invocationDelay.toMillis(),
             contractDeactivationHighRateDelayMs = invocationDelay.toMillis(),
-            ttlSeconds = 600
+            ttlSeconds = 600,
+            windowStepSeconds = 3600
         )
     private val service =
         LifecycleManagementService(
@@ -62,13 +64,14 @@ class LifecycleManagementServiceTest {
     fun `should use supplied query limit and skip writes when no wallets are found`() {
         stubSearch(Flux.empty())
 
-        StepVerifier.create(service.setWalletsTtl(endDate, queryLimit, invocationDelay))
-            .expectNext(SetWalletsTtlResult(0, ""))
+        StepVerifier.create(service.setWalletsTtl(startDate, endDate, queryLimit, invocationDelay))
+            .expectNext(SetWalletsTtlResult(0, null, null))
             .verifyComplete()
 
         verify(walletRepository)
             .findWalletToDelete(
                 statuses,
+                startDate.toString(),
                 endDate.toString(),
                 queryConfig.contractDeactivationMaxRetries,
                 queryLimit
@@ -107,9 +110,13 @@ class LifecycleManagementServiceTest {
         whenever(walletBulkRepository.bulkUpdateTtl(listOf(wallet.id), queryConfig.ttlSeconds))
             .thenReturn(Mono.just(1))
 
-        StepVerifier.withVirtualTime { service.setWalletsTtl(endDate, queryLimit, invocationDelay) }
+        StepVerifier.withVirtualTime {
+                service.setWalletsTtl(startDate, endDate, queryLimit, invocationDelay)
+            }
             .thenAwait(invocationDelay)
-            .expectNext(SetWalletsTtlResult(1, wallet.updateDate.toString()))
+            .expectNext(
+                SetWalletsTtlResult(1, wallet.updateDate.toString(), wallet.updateDate.toString())
+            )
             .verifyComplete()
 
         if (requiresDeactivation) {
@@ -143,7 +150,9 @@ class LifecycleManagementServiceTest {
 
         val interval = invocationDelay
         val tick = Duration.ofMillis(1)
-        StepVerifier.withVirtualTime { service.setWalletsTtl(endDate, queryLimit, invocationDelay) }
+        StepVerifier.withVirtualTime {
+                service.setWalletsTtl(startDate, endDate, queryLimit, invocationDelay)
+            }
             .thenAwait(interval.minus(tick))
             .then { verifyNoInteractions(walletServiceClient) }
             .thenAwait(tick)
@@ -154,7 +163,9 @@ class LifecycleManagementServiceTest {
             .thenAwait(interval.minus(tick))
             .then { verifyNoMoreInteractions(walletServiceClient) }
             .thenAwait(tick)
-            .expectNext(SetWalletsTtlResult(2, first.updateDate.toString()))
+            .expectNext(
+                SetWalletsTtlResult(2, first.updateDate.toString(), first.updateDate.toString())
+            )
             .verifyComplete()
 
         verify(walletServiceClient).deactivateContract(second.id)
@@ -166,6 +177,7 @@ class LifecycleManagementServiceTest {
         val deactivated = wallet(secondsBeforeEnd = 2)
         val failed = wallet(secondsBeforeEnd = 1)
         val failure = WalletServiceException(failed.id, IllegalStateException("API unavailable"))
+        val batchFirstUpdateTimestamp = listOf(deactivated, failed, direct).minOf { it.updateDate }
         stubSearch(Flux.just(deactivated, failed, direct))
         whenever(walletServiceClient.deactivateContract(deactivated.id)).thenReturn(Mono.empty())
         whenever(walletServiceClient.deactivateContract(failed.id)).thenReturn(Mono.error(failure))
@@ -174,9 +186,17 @@ class LifecycleManagementServiceTest {
         whenever(walletBulkRepository.bulkUpdateTtl(any(), eq(queryConfig.ttlSeconds)))
             .thenReturn(Mono.just(1))
 
-        StepVerifier.withVirtualTime { service.setWalletsTtl(endDate, queryLimit, invocationDelay) }
+        StepVerifier.withVirtualTime {
+                service.setWalletsTtl(startDate, endDate, queryLimit, invocationDelay)
+            }
             .thenAwait(invocationDelay.multipliedBy(2))
-            .expectNext(SetWalletsTtlResult(1, failed.updateDate.toString()))
+            .expectNext(
+                SetWalletsTtlResult(
+                    1,
+                    batchFirstUpdateTimestamp.toString(),
+                    failed.updateDate.toString()
+                )
+            )
             .verifyComplete()
 
         val ids = argumentCaptor<List<String>>()
@@ -211,9 +231,13 @@ class LifecycleManagementServiceTest {
             .thenReturn(update.mono())
         stubEmptyTtlUpdate()
 
-        StepVerifier.withVirtualTime { service.setWalletsTtl(endDate, queryLimit, invocationDelay) }
+        StepVerifier.withVirtualTime {
+                service.setWalletsTtl(startDate, endDate, queryLimit, invocationDelay)
+            }
             .thenAwait(invocationDelay)
-            .expectNext(SetWalletsTtlResult(0, wallet.updateDate.toString()))
+            .expectNext(
+                SetWalletsTtlResult(0, wallet.updateDate.toString(), wallet.updateDate.toString())
+            )
             .verifyComplete()
 
         update.assertWasSubscribed()
@@ -238,7 +262,9 @@ class LifecycleManagementServiceTest {
             }
         val before = Instant.now()
 
-        StepVerifier.withVirtualTime { service.setWalletsTtl(endDate, queryLimit, invocationDelay) }
+        StepVerifier.withVirtualTime {
+                service.setWalletsTtl(startDate, endDate, queryLimit, invocationDelay)
+            }
             .thenAwait(invocationDelay)
             .then {
                 save.assertSubscribers()
@@ -247,7 +273,9 @@ class LifecycleManagementServiceTest {
                 verifyNoInteractions(tracingUtils)
                 save.complete()
             }
-            .expectNext(SetWalletsTtlResult(0, wallet.updateDate.toString()))
+            .expectNext(
+                SetWalletsTtlResult(0, wallet.updateDate.toString(), wallet.updateDate.toString())
+            )
             .verifyComplete()
 
         val document = argumentCaptor<ContractDeactivationDlqDocument>()
@@ -266,9 +294,13 @@ class LifecycleManagementServiceTest {
         stubLastRetryUpdate(wallet, Mono.just(0L))
         stubEmptyTtlUpdate()
 
-        StepVerifier.withVirtualTime { service.setWalletsTtl(endDate, queryLimit, invocationDelay) }
+        StepVerifier.withVirtualTime {
+                service.setWalletsTtl(startDate, endDate, queryLimit, invocationDelay)
+            }
             .thenAwait(invocationDelay)
-            .expectNext(SetWalletsTtlResult(0, wallet.updateDate.toString()))
+            .expectNext(
+                SetWalletsTtlResult(0, wallet.updateDate.toString(), wallet.updateDate.toString())
+            )
             .verifyComplete()
 
         verify(walletBulkRepository).bulkUpdateTtl(emptyList(), queryConfig.ttlSeconds)
@@ -283,7 +315,9 @@ class LifecycleManagementServiceTest {
         val failure = IllegalStateException("Retry update failed")
         stubLastRetryUpdate(wallet, Mono.error(failure))
 
-        StepVerifier.withVirtualTime { service.setWalletsTtl(endDate, queryLimit, invocationDelay) }
+        StepVerifier.withVirtualTime {
+                service.setWalletsTtl(startDate, endDate, queryLimit, invocationDelay)
+            }
             .thenAwait(invocationDelay)
             .expectErrorMatches { it === failure }
             .verify()
@@ -300,7 +334,9 @@ class LifecycleManagementServiceTest {
         whenever(dlqRepository.save(any<ContractDeactivationDlqDocument>()))
             .thenReturn(Mono.error(failure))
 
-        StepVerifier.withVirtualTime { service.setWalletsTtl(endDate, queryLimit, invocationDelay) }
+        StepVerifier.withVirtualTime {
+                service.setWalletsTtl(startDate, endDate, queryLimit, invocationDelay)
+            }
             .thenAwait(invocationDelay)
             .expectErrorMatches { it === failure }
             .verify()
@@ -314,7 +350,7 @@ class LifecycleManagementServiceTest {
         val failure = IllegalStateException("Wallet search failed")
         stubSearch(Flux.error(failure))
 
-        StepVerifier.create(service.setWalletsTtl(endDate, queryLimit, invocationDelay))
+        StepVerifier.create(service.setWalletsTtl(startDate, endDate, queryLimit, invocationDelay))
             .expectErrorMatches { it === failure }
             .verify()
 
@@ -329,7 +365,7 @@ class LifecycleManagementServiceTest {
         whenever(walletBulkRepository.bulkUpdateTtl(listOf(wallet.id), queryConfig.ttlSeconds))
             .thenReturn(Mono.error(failure))
 
-        StepVerifier.create(service.setWalletsTtl(endDate, queryLimit, invocationDelay))
+        StepVerifier.create(service.setWalletsTtl(startDate, endDate, queryLimit, invocationDelay))
             .expectErrorMatches { it === failure }
             .verify()
 
@@ -341,7 +377,7 @@ class LifecycleManagementServiceTest {
             .copy(updateDate = endDate.minusSeconds(secondsBeforeEnd), ttl = null)
 
     private fun stubSearch(wallets: Flux<Wallet>) {
-        whenever(walletRepository.findWalletToDelete(any(), any(), any(), any()))
+        whenever(walletRepository.findWalletToDelete(any(), any(), any(), any(), any()))
             .thenReturn(wallets)
     }
 
