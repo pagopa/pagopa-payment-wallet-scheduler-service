@@ -26,7 +26,7 @@ interface WalletRepository : ReactiveCrudRepository<Wallet, String> {
     ): Flux<Wallet>
 
     @Aggregation(
-        "{\$match: { 'updateDate': {'\$gte': '?1', '\$lte': '?2'}, 'status': {'\$in':?0}, '\$or': [{ 'deactivationRetryCount': null }, { 'deactivationRetryCount': {'\$lt': ?3} }]}}",
+        "{\$match: { 'updateDate': {'\$gte': '?1', '\$lte': '?2'}, 'status': {'\$in':?0}, '\$or': [{ 'deactivationRetryCount': null }, { 'deactivationRetryCount': {'\$lt': ?3} }], 'ttl': null }}",
         "{\$sort: {'updateDate': 1}}",
         "{\$limit: ?4}",
     )
